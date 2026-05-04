@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌌 Universo - Animación Cósmica</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            font-family: 'Arial', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ffff;
+            font-size: 14px;
+            text-shadow: 0 0 10px #00ffff;
+            z-index: 10;
+        }
+        #title {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #fff;
+            font-size: 48px;
+            text-shadow: 0 0 30px #00ffff, 0 0 60px #ff00ff;
+            opacity: 0;
+            animation: fadeIn 3s ease-in-out forwards;
+            pointer-events: none;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; }
+            50% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        #stats {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: #00ff88;
+            font-size: 12px;
+            text-shadow: 0 0 10px #00ff88;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🌌 UNIVERSO CÓSMICO<br>
+        Usa el mouse para rotar<br>
+        Scroll para zoom
+    </div>
+    <div id="title">✨ BIENVENIDO AL UNIVERSO ✨</div>
+    <div id="stats">FPS: 60</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Configuración de la escena
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a1a);
+        scene.fog = new THREE.FogExp2(0x0a0a1a, 0.0008);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 3.8;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        camera.position.z = 150;
+
+        // Fondo de estrellas infinitas
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsMaterial = new THREE.PointsMaterial({
+            color: 0xffffff,
+            size: 0.7,
+            sizeAttenuation: true,
+            transparent: true
+        });
+
+        const starsVertices = [];
+        for (let i = 0; i < 5000; i++) {
+            const x = (Math.random() - 0.5) * 4000;
+            const y = (Math.random() - 0.5) * 4000;
+            const z = (Math.random() - 0.5) * 4000;
+            starsVertices.push(x, y, z);
+        }
+
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starsVertices), 3));
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+
+        // Crear nebulosas con geometría
+        const nebulosaGroup = new THREE.Group();
+
+        function crearNebulosa(x, y, z, color, scale) {
+            const geometry = new THREE.IcosahedronGeometry(scale, 8);
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            
+            // Gradiente radial más suave
+            const gradient = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+            gradient.addColorStop(0, color);
+            gradient.addColorStop(0.3, color + 'cc');
+            gradient.addColorStop(0.6, color + '66');
+            gradient.addColorStop(1, color + '00');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 512, 512);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const material = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                emissive: color,
+                emissiveIntensity: 2.5,
+                fog: false
+            });
+
+            const nebulosa = new THREE.Mesh(geometry, material);
+            nebulosa.position.set(x, y, z);
+            nebulosa.originalRotation = {
+                x: Math.random() * Math.PI,
+                y: Math.random() * Math.PI,
+                z: Math.random() * Math.PI
+            };
+            nebulosa.rotationSpeed = {
+                x: Math.random() * 0.00005,
+                y: Math.random() * 0.0001,
+                z: Math.random() * 0.00005
+            };
+            
+            return nebulosa;
+        }
+
+        // Crear múltiples nebulosas de diferentes colores
+        const nebulosas = [
+            crearNebulosa(-100, 80, -200, '#ff1493', 30),
+            crearNebulosa(120, -60, -150, '#00ffff', 25),
+            crearNebulosa(-80, -100, 100, '#ffff00', 28),
+            crearNebulosa(150, 100, 50, '#ff00ff', 22),
+            crearNebulosa(-120, 50, 180, '#00ff88', 26)
+        ];
+
+        nebulosas.forEach(neb => nebulosaGroup.add(neb));
+        scene.add(nebulosaGroup);
+
+        // Crear planetas
+        const planetasGroup = new THREE.Group();
+
+        function crearPlaneta(x, y, z, color, size, anillos = false) {
+            const geometry = new THREE.SphereGeometry(size, 64, 64);
+            const material = new THREE.MeshPhongMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.8,
+                shininess: 100,
+                side: THREE.FrontSide
+            });
+
+            const planeta = new THREE.Mesh(geometry, material);
+            planeta.position.set(x, y, z);
+            planeta.castShadow = true;
+            planeta.receiveShadow = true;
+            planeta.rotationSpeed = Math.random() * 0.002 + 0.0005;
+            planeta.orbitSpeed = Math.random() * 0.00008;
+            planeta.orbitRadius = Math.sqrt(x * x + z * z);
+            planeta.orbitAngle = Math.atan2(z, x);
+
+            if (anillos) {
+                const anilloGeometry = new THREE.RingGeometry(size * 2, size * 3.5, 64);
+                const anilloMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xaaaabb,
+                    emissive: 0x555566,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.7,
+                    shininess: 50
+                });
+                const anillo = new THREE.Mesh(anilloGeometry, anilloMaterial);
+                anillo.rotation.x = Math.PI / 3;
+                planeta.add(anillo);
+            }
+
+            return planeta;
+        }
+
+        const planetas = [
+            crearPlaneta(80, 30, 100, 0xdc6d3f, 12, false),    // Tierra naranja/roja
+            crearPlaneta(-120, -40, 80, 0x4a90e2, 15, true),   // Saturno azul con anillos
+            crearPlaneta(60, -80, -120, 0xf39c12, 10, false),  // Marte anaranjado
+            crearPlaneta(-90, 100, -60, 0x27ae60, 13, false),  // Planeta verde
+            crearPlaneta(100, -60, 60, 0xe8b14f, 8, false)     // Planeta dorado
+        ];
+
+        planetas.forEach(planeta => planetasGroup.add(planeta));
+        scene.add(planetasGroup);
+
+        // Crear un sol central
+        const solGeometry = new THREE.SphereGeometry(8, 64, 64);
+        const solMaterial = new THREE.MeshBasicMaterial({
+            color: 0xffff99,
+            emissive: 0xffff99,
+            emissiveIntensity: 1
+        });
+        const sol = new THREE.Mesh(solGeometry, solMaterial);
+        sol.position.set(0, 0, 0);
+        scene.add(sol);
+
+        // Luz del sol
+        const luzSol = new THREE.PointLight(0xffff99, 3, 600);
+        luzSol.position.set(0, 0, 0);
+        luzSol.castShadow = true;
+        luzSol.shadow.mapSize.width = 2048;
+        luzSol.shadow.mapSize.height = 2048;
+        scene.add(luzSol);
+
+        const luzAmbiente = new THREE.AmbientLight(0x404080, 1.2);
+        scene.add(luzAmbiente);
+
+        const luzMagenta = new THREE.PointLight(0xff00ff, 1.2, 400);
+        luzMagenta.position.set(150, 100, -150);
+        scene.add(luzMagenta);
+
+        const luzCyan = new THREE.PointLight(0x00ffff, 1.2, 400);
+        luzCyan.position.set(-150, -100, 150);
+        scene.add(luzCyan);
+
+        const luzRosa = new THREE.PointLight(0xff1493, 0.8, 300);
+        luzRosa.position.set(100, 150, 100);
+        scene.add(luzRosa);
+
+        const luzVerde = new THREE.PointLight(0x00ff88, 0.8, 300);
+        luzVerde.position.set(-100, -150, -100);
+        scene.add(luzVerde);
+
+        // Partículas de polvo cósmico
+        const particulasGeometry = new THREE.BufferGeometry();
+        const particulasMaterial = new THREE.PointsMaterial({
+            color: 0xccccff,
+            size: 0.5,
+            sizeAttenuation: true,
+            transparent: true,
+            opacity: 0.8,
+            sizeAttenuation: true
+        });
+
+        const particulasVertices = [];
+        for (let i = 0; i < 2000; i++) {
+            const x = (Math.random() - 0.5) * 400;
+            const y = (Math.random() - 0.5) * 400;
+            const z = (Math.random() - 0.5) * 400;
+            particulasVertices.push(x, y, z);
+        }
+
+        particulasGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(particulasVertices), 3));
+        const particulas = new THREE.Points(particulasGeometry, particulasMaterial);
+        particulas.renderOrder = 0;
+        scene.add(particulas);
+
+        // Controles de mouse
+        let mouseDown = false;
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetRotationX = 0;
+        let targetRotationY = 0;
+
+        document.addEventListener('mousedown', (e) => {
+            mouseDown = true;
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (mouseDown) {
+                const deltaX = e.clientX - mouseX;
+                const deltaY = e.clientY - mouseY;
+                
+                targetRotationY += deltaX * 0.005;
+                targetRotationX += deltaY * 0.005;
+                
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            mouseDown = false;
+        });
+
+        // Zoom con scroll
+        document.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camera.position.z += e.deltaY * 0.1;
+            camera.position.z = Math.max(50, Math.min(500, camera.position.z));
+        }, { passive: false });
+
+        // Animación
+        let frameCount = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            frameCount++;
+
+            // Rotación de la cámara suave
+            nebulosaGroup.rotation.x += (targetRotationX - nebulosaGroup.rotation.x) * 0.05;
+            nebulosaGroup.rotation.y += (targetRotationY - nebulosaGroup.rotation.y) * 0.05;
+
+            // Rotación de nebulosas
+            nebulosas.forEach(neb => {
+                neb.rotation.x += neb.rotationSpeed.x;
+                neb.rotation.y += neb.rotationSpeed.y;
+                neb.rotation.z += neb.rotationSpeed.z;
+            });
+
+            // Rotación y órbita de planetas
+            planetas.forEach(planeta => {
+                planeta.rotation.x += planeta.rotationSpeed * 0.5;
+                planeta.rotation.y += planeta.rotationSpeed;
+                
+                planeta.orbitAngle += planeta.orbitSpeed;
+                planeta.position.x = Math.cos(planeta.orbitAngle) * planeta.orbitRadius;
+                planeta.position.z = Math.sin(planeta.orbitAngle) * planeta.orbitRadius;
+            });
+
+            // Rotación del sol
+            sol.rotation.y += 0.0005;
+
+            // Rotación lenta de estrellas de fondo
+            stars.rotation.y += 0.000005;
+            stars.rotation.x += 0.0000025;
+
+            // Animación de partículas
+            particulas.rotation.x += 0.00005;
+            particulas.rotation.y += 0.00003;
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Redimensionamiento de ventana
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
